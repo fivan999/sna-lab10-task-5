@@ -1,0 +1,46 @@
+name: Docker CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+
+env:
+  DOCKER_IMAGE: your-dockerhub-username/your-app-name
+  DOCKER_TAG: latest
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Build Docker image
+      run: docker build -t ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }} .
+    
+    - name: Run tests
+      run: |
+        docker run -d -p 5000:5000 --name test-container ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }}
+        sleep 5
+        curl -f http://localhost:5000 || exit 1
+        docker stop test-container
+        docker rm test-container
+    
+    - name: Login to Docker Hub
+      if: success()
+      uses: docker/login-action@v2
+      with:
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
+    
+    - name: Push to Docker Hub
+      if: success()
+      run: docker push ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }}
+    
+    - name: Deploy to server
+      if: success()
+      run: |
+        echo "Deploying to server..."
+        # Add your deployment commands here
+        # Example: ssh user@your-server.com "docker pull ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }} && docker run -d -p 5000:5000 ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }}"
